@@ -11,6 +11,9 @@ __pycache__/
 # Generated output (optional - may want to track these)
 output/
 
+# Local-only reference recordings for by-ear synthesis comparison (never commit third-party audio)
+reference/
+
 # OS files
 .DS_Store
 Thumbs.db
