@@ -14,6 +14,8 @@ def test_measures_decaying_sine_within_a_fifth_of_a_cent(frequency):
     t = np.arange(int(SAMPLE_RATE * 3.0)) / SAMPLE_RATE
     tone = np.sin(2 * np.pi * frequency * t) * np.exp(-t / 1.5)
 
+    # Give a deliberately wrong "expected" pitch (17 cents off) to prove the
+    # measurer finds the real peak rather than echoing its hint back.
     measured = measure_fundamental(tone, SAMPLE_RATE, expected=frequency * 1.01)
 
     assert abs(cents_between(measured, frequency)) < 0.2

@@ -56,7 +56,7 @@ SA_FREQUENCIES = {
 def karplus_strong_pluck(frequency, duration, decay=DECAY, brightness=BRIGHTNESS):
     """
     Generate a pluck using Karplus-Strong algorithm.
-    Same as guitar plucks but with configurable decay for longer sustain.
+    Based on the guitar pluck algorithm, with longer sustain and exact tuning.
 
     The pitch is set by the total delay around the feedback loop, which must be
     SAMPLE_RATE / frequency samples, usually not a whole number. The loop is a

@@ -1,4 +1,4 @@
-"""COD-134: every swarmandal pluck must be within ±2 cents of its
+"""Every swarmandal pluck must be within ±2 cents of its
 just-intonation target."""
 
 from pathlib import Path
