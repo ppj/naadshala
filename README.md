@@ -35,6 +35,7 @@ Generates swarmandal-like pluck sounds using Karplus-Strong algorithm.
 - **Output:** OGG Vorbis files (~3 seconds each, 500ms fade out)
 - **Coverage:** 15 Sa values × 13 swars (12 + ati-taar Sa) = 195 files
 - **Character:** Brighter and longer sustain than reference plucks
+- **Tuning:** exact. An allpass filter in the Karplus-Strong loop supplies the fraction of a sample that a whole-number delay can't, so every note is within ±2 cents of its target (checked by the tests)
 
 ## Setup
 
@@ -61,6 +62,15 @@ python generate_swarmandal_plucks.py
 ```
 
 Output files are written to `./output/tanpura_ogg/`, `./output/tanpura_caf/`, `./output/plucks/`, and `./output/swarmandal/` by default.
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+The swarmandal tuning tests synthesise all 195 notes in memory and check each is within ±2 cents of its just-intonation target. They also check the generated files in `output/swarmandal/` and skip that part for any file not yet generated.
 
 ## Audio Configuration
 

@@ -22,6 +22,10 @@ python generate_reference_plucks.py
 
 # Generate swarmandal files (195 OGG files → output/swarmandal/)
 python generate_swarmandal_plucks.py
+
+# Tests (pytest is in requirements-dev.txt)
+pip install -r requirements-dev.txt
+python -m pytest
 ```
 
 ## Architecture
@@ -45,6 +49,8 @@ python generate_swarmandal_plucks.py
 3. **generate_swarmandal_plucks.py** - Karplus-Strong algorithm for swarmandal-like plucks
    - Creates 195 files: 15 Sa frequencies × (12 swars + ati-taar Sa)
    - Brighter (0.95) and longer sustain (0.997) than guitar plucks
+   - Exact tuning: whole-number delay + first-order allpass for the fractional sample, solved per note; loop runs as one `scipy.signal.lfilter` call
+   - `tests/test_swarmandal_tuning.py` enforces ±2 cents on all 195 notes (in memory and on generated OGGs)
    - Mono output, ~3 seconds per file with 500ms fade out
 
 **Audio conventions:**

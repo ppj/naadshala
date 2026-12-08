@@ -7,6 +7,7 @@ Based on generate_reference_plucks.py but with longer sustain.
 import numpy as np
 from pathlib import Path
 import soundfile as sf
+from scipy.signal import lfilter
 
 # Audio configuration
 SAMPLE_RATE = 44100
@@ -56,26 +57,49 @@ def karplus_strong_pluck(frequency, duration, decay=DECAY, brightness=BRIGHTNESS
     """
     Generate a pluck using Karplus-Strong algorithm.
     Same as guitar plucks but with configurable decay for longer sustain.
+
+    The pitch is set by the total delay around the feedback loop, which must be
+    SAMPLE_RATE / frequency samples, usually not a whole number. The loop is a
+    whole-number delay line, the brightness low-pass filter, and a first-order
+    allpass filter that supplies the remaining fraction of a sample. The allpass
+    changes timing only, not loudness, so brightness and decay are the same for
+    every note.
     """
     num_samples = int(SAMPLE_RATE * duration)
-    delay_length = int(SAMPLE_RATE / frequency)
+    period = SAMPLE_RATE / frequency
+    omega = 2.0 * np.pi * frequency / SAMPLE_RATE
 
-    # Initialize delay line with random noise
-    delay_line = np.random.uniform(-1.0, 1.0, delay_length)
+    # Brightness low-pass: H(z) = a + c z^-1, i.e. brightness * current
+    # + (1 - brightness) * average(current, previous). Gain 1 at DC.
+    a = (1.0 + brightness) / 2.0
+    c = (1.0 - brightness) / 2.0
+    lowpass_delay = np.arctan2(c * np.sin(omega), a + c * np.cos(omega)) / omega
 
-    output = np.zeros(num_samples)
+    # Split the rest of the period into a whole-number delay plus an allpass
+    # delay in [0.5, 1.5) samples, where the allpass is well behaved.
+    delay_length = int(period - lowpass_delay - 0.5)
+    allpass_delay = period - lowpass_delay - delay_length
+    # Allpass A(z) = (eta + z^-1) / (1 + eta z^-1), with eta chosen so its
+    # phase delay at the note's frequency is exactly allpass_delay.
+    eta = np.sin((1.0 - allpass_delay) * omega / 2.0) / np.sin((1.0 + allpass_delay) * omega / 2.0)
 
-    # Karplus-Strong feedback loop
-    for i in range(num_samples):
-        output[i] = delay_line[0]
+    # Feedback loop Y = X + decay * H(z) * A(z) * z^-N * Y, as one IIR filter.
+    # Multiplying through by (1 + eta z^-1):
+    #   numerator   = 1 + eta z^-1
+    #   denominator = 1 + eta z^-1 - decay * (a + c z^-1)(eta + z^-1) z^-N
+    numerator = np.array([1.0, eta])
+    denominator = np.zeros(delay_length + 3)
+    denominator[0] = 1.0
+    denominator[1] = eta
+    denominator[delay_length] -= decay * a * eta
+    denominator[delay_length + 1] -= decay * (a + c * eta)
+    denominator[delay_length + 2] -= decay * c
 
-        # Low-pass filter
-        filtered = (delay_line[0] + delay_line[1]) / 2.0
-        new_sample = brightness * delay_line[0] + (1.0 - brightness) * filtered
-        new_sample *= decay
-
-        delay_line = np.roll(delay_line, -1)
-        delay_line[-1] = new_sample
+    # Excite the loop with one string length of random noise (the classic
+    # Karplus-Strong initial delay line contents).
+    excitation = np.zeros(num_samples)
+    excitation[:delay_length] = np.random.uniform(-1.0, 1.0, delay_length)
+    output = lfilter(numerator, denominator, excitation)
 
     # Fade in/out to avoid clicks
     fade_in_samples = int(SAMPLE_RATE * 0.01)
