@@ -11,11 +11,19 @@ from scipy.signal import lfilter
 
 # Audio configuration
 SAMPLE_RATE = 44100
-PLUCK_DURATION = 3.0  # seconds - longer than guitar plucks
+MAX_DURATION = 5.0  # seconds; each file ends where its note has died away
+FADE_OUT_FRACTION = 0.25  # fade over the last quarter, ~45 dB down already
+NOISE_SEED = 0  # same burst every run, so regenerated files are identical
 
-# Swarmandal parameters (vs guitar: decay=0.996, brightness=0.4)
-DECAY = 0.997  # Slightly faster decay
-BRIGHTNESS = 0.95  # Very bright/sharp
+BRIGHTNESS = 0.95  # Very bright/sharp (guitar plucks use 0.4)
+
+# Sustain: time for each note's fundamental to fall 60 dB (T60). Shorter
+# strings ring for less time, so T60 falls gently with pitch, following a power
+# law between the lowest note (gs2 Sa) and the highest (as3 ati-taar Sa).
+LOWEST_FREQUENCY = 103.83
+LOWEST_T60 = 4.0
+HIGHEST_FREQUENCY = 932.32
+HIGHEST_T60 = 2.0
 
 # Just Intonation ratios for all 12 swars
 SWARS = [
@@ -53,19 +61,39 @@ SA_FREQUENCIES = {
 }
 
 
-def karplus_strong_pluck(frequency, duration, decay=DECAY, brightness=BRIGHTNESS):
+def target_t60(frequency):
+    """Seconds for a note at `frequency` to fall 60 dB."""
+    exponent = np.log(HIGHEST_T60 / LOWEST_T60) / np.log(HIGHEST_FREQUENCY / LOWEST_FREQUENCY)
+    return LOWEST_T60 * (frequency / LOWEST_FREQUENCY) ** exponent
+
+
+def noise_burst(length):
+    """One string length of noise with every harmonic at the same level and
+    only the phases random. Plain white noise has the same tone on average, but
+    by chance about 1 note in 5 would start with a fundamental 10 dB or more
+    weaker than its other harmonics."""
+    rng = np.random.default_rng(NOISE_SEED)
+    num_bins = length // 2 + 1
+    spectrum = np.exp(2j * np.pi * rng.uniform(size=num_bins))
+    spectrum[0] = 0.0  # no DC offset
+    burst = np.fft.irfft(spectrum, n=length)
+    return burst / np.max(np.abs(burst))
+
+
+def karplus_strong_pluck(frequency, brightness=BRIGHTNESS):
     """
     Generate a pluck using Karplus-Strong algorithm.
-    Based on the guitar pluck algorithm, with longer sustain and exact tuning.
+    Based on the guitar pluck algorithm, with exact tuning and a decay time
+    set per note by target_t60.
 
     The pitch is set by the total delay around the feedback loop, which must be
     SAMPLE_RATE / frequency samples, usually not a whole number. The loop is a
     whole-number delay line, the brightness low-pass filter, and a first-order
     allpass filter that supplies the remaining fraction of a sample. The allpass
-    changes timing only, not loudness, so brightness and decay are the same for
-    every note.
+    changes timing only, not loudness, so it leaves brightness and decay alone.
     """
-    num_samples = int(SAMPLE_RATE * duration)
+    t60 = target_t60(frequency)
+    num_samples = int(SAMPLE_RATE * min(t60, MAX_DURATION))
     period = SAMPLE_RATE / frequency
     omega = 2.0 * np.pi * frequency / SAMPLE_RATE
 
@@ -83,6 +111,12 @@ def karplus_strong_pluck(frequency, duration, decay=DECAY, brightness=BRIGHTNESS
     # phase delay at the note's frequency is exactly allpass_delay.
     eta = np.sin((1.0 - allpass_delay) * omega / 2.0) / np.sin((1.0 + allpass_delay) * omega / 2.0)
 
+    # Each trip around the loop scales the fundamental by decay * |H|, and the
+    # note makes `frequency` trips per second. Choose decay so that after
+    # target_t60 seconds the fundamental is down 60 dB (a factor of 10^-3).
+    lowpass_gain = np.sqrt(a * a + c * c + 2.0 * a * c * np.cos(omega))
+    decay = 10.0 ** (-3.0 / (t60 * frequency)) / lowpass_gain
+
     # Feedback loop Y = X + decay * H(z) * A(z) * z^-N * Y, as one IIR filter.
     # Multiplying through by (1 + eta z^-1):
     #   numerator   = 1 + eta z^-1
@@ -95,15 +129,15 @@ def karplus_strong_pluck(frequency, duration, decay=DECAY, brightness=BRIGHTNESS
     denominator[delay_length + 1] -= decay * (a + c * eta)
     denominator[delay_length + 2] -= decay * c
 
-    # Excite the loop with one string length of random noise (the classic
+    # Excite the loop with one string length of noise (the classic
     # Karplus-Strong initial delay line contents).
     excitation = np.zeros(num_samples)
-    excitation[:delay_length] = np.random.uniform(-1.0, 1.0, delay_length)
+    excitation[:delay_length] = noise_burst(delay_length)
     output = lfilter(numerator, denominator, excitation)
 
     # Fade in/out to avoid clicks
     fade_in_samples = int(SAMPLE_RATE * 0.01)
-    fade_out_samples = int(SAMPLE_RATE * 0.5)  # 500ms fade out for smooth decay
+    fade_out_samples = int(num_samples * FADE_OUT_FRACTION)
     output[:fade_in_samples] *= np.linspace(0.0, 1.0, fade_in_samples)
     output[-fade_out_samples:] *= np.linspace(1.0, 0.0, fade_out_samples)
 
@@ -136,7 +170,7 @@ def main():
 
             print(f"[{file_count}/{total_files}] {filename} ({frequency:.2f} Hz)")
 
-            audio_data = karplus_strong_pluck(frequency, PLUCK_DURATION)
+            audio_data = karplus_strong_pluck(frequency)
             sf.write(filepath, audio_data, SAMPLE_RATE, format="OGG", subtype="VORBIS")
 
     # Generate ati-taar Sa (two octaves above)
@@ -148,7 +182,7 @@ def main():
 
         print(f"[{file_count}/{total_files}] {filename} ({frequency:.2f} Hz)")
 
-        audio_data = karplus_strong_pluck(frequency, PLUCK_DURATION)
+        audio_data = karplus_strong_pluck(frequency)
         sf.write(filepath, audio_data, SAMPLE_RATE, format="OGG", subtype="VORBIS")
 
     print(f"\nDone! {total_files} files in {output_dir}")
