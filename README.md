@@ -32,9 +32,10 @@ Generates guitar-like reference pluck sounds using Karplus-Strong algorithm.
 
 Generates swarmandal-like pluck sounds using Karplus-Strong algorithm.
 
-- **Output:** OGG Vorbis files (~3 seconds each, 500ms fade out)
+- **Output:** OGG Vorbis files, 2–4 seconds each (each file ends where its note has died away)
 - **Coverage:** 15 Sa values × 13 swars (12 + ati-taar Sa) = 195 files
 - **Character:** Brighter and longer sustain than reference plucks
+- **Sustain:** each note rings for a set time (to −60 dB): 4 s at the lowest note, falling gently to 2 s at the highest, as shorter strings ring for less time (checked by the tests)
 - **Tuning:** exact. An allpass filter in the Karplus-Strong loop supplies the fraction of a sample that a whole-number delay can't, so every note is within ±2 cents of its target (checked by the tests)
 
 ## Setup
@@ -70,7 +71,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-The swarmandal tuning tests synthesise all 195 notes in memory and check each is within ±2 cents of its just-intonation target. They also check the generated files in `output/swarmandal/` and skip that part for any file not yet generated.
+The swarmandal tuning tests synthesise all 195 notes in memory and check each is within ±2 cents of its just-intonation target. The sustain tests check that each note's decay time (T60) is within ±15% of the target curve and that each file ends cleanly where its note has died away. Both also check the generated files in `output/swarmandal/` and skip that part for any file not yet generated.
 
 ## Audio Configuration
 

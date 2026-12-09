@@ -1,38 +1,14 @@
 """Every swarmandal pluck must be within ±2 cents of its
 just-intonation target."""
 
-from pathlib import Path
-
-import numpy as np
 import pytest
 import soundfile as sf
 
-from generate_swarmandal_plucks import (
-    SA_FREQUENCIES,
-    SAMPLE_RATE,
-    SWARS,
-    karplus_strong_pluck,
-)
+from generate_swarmandal_plucks import SAMPLE_RATE, karplus_strong_pluck
+from notes import NOTES, OUTPUT_DIR
 from pitch_measure import cents_between, measure_fundamental
 
 TOLERANCE_CENTS = 2.0
-DURATION = 2.1  # long enough for the pitch measurer's analysis window
-
-
-def all_notes():
-    """(file stem, target Hz) for all 195 files: 15 Sa x 12 swars + ati-taar Sa."""
-    for sa_name, sa_freq in SA_FREQUENCIES.items():
-        for index, (swar, ratio) in enumerate(SWARS, start=1):
-            yield f"{sa_name}_{index}_{swar}", sa_freq * ratio
-        yield f"{sa_name}_S2", sa_freq * 4.0
-
-
-NOTES = list(all_notes())
-
-
-@pytest.fixture(autouse=True)
-def seeded_noise():
-    np.random.seed(0)
 
 
 def assert_in_tune(audio, target):
@@ -57,15 +33,12 @@ def test_note_table_covers_all_195_files():
     ],
 )
 def test_pluck_hits_hand_computed_frequency(frequency):
-    assert_in_tune(karplus_strong_pluck(frequency, DURATION), frequency)
+    assert_in_tune(karplus_strong_pluck(frequency), frequency)
 
 
 @pytest.mark.parametrize("stem,target", NOTES, ids=[stem for stem, _ in NOTES])
 def test_every_swarmandal_note_is_in_tune(stem, target):
-    assert_in_tune(karplus_strong_pluck(target, DURATION), target)
-
-
-OUTPUT_DIR = Path(__file__).resolve().parent.parent / "output" / "swarmandal"
+    assert_in_tune(karplus_strong_pluck(target), target)
 
 
 @pytest.mark.parametrize("stem,target", NOTES, ids=[f"ogg-{stem}" for stem, _ in NOTES])

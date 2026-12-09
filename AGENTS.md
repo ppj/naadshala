@@ -48,10 +48,12 @@ python -m pytest
 
 3. **generate_swarmandal_plucks.py** - Karplus-Strong algorithm for swarmandal-like plucks
    - Creates 195 files: 15 Sa frequencies × (12 swars + ati-taar Sa)
-   - Brighter (0.95) and longer sustain (0.997) than guitar plucks
+   - Brighter (0.95) than guitar plucks
+   - Sustain: decay set per note from a target T60 curve (4 s at the lowest note → 2 s at the highest, a power law); `LOWEST_T60`/`HIGHEST_T60` tune it
+   - Noise burst has every harmonic at the same level with seeded random phases, so output is reproducible and no note starts with a weak fundamental
    - Exact tuning: whole-number delay + first-order allpass for the fractional sample, solved per note; loop runs as one `scipy.signal.lfilter` call
-   - `tests/test_swarmandal_tuning.py` enforces ±2 cents on all 195 notes (in memory and on generated OGGs)
-   - Mono output, ~3 seconds per file with 500ms fade out
+   - `tests/test_swarmandal_tuning.py` enforces ±2 cents on all 195 notes, and `tests/test_swarmandal_sustain.py` enforces T60 within ±15% of the curve (both in memory and on generated OGGs)
+   - Mono output; each file is as long as its note's T60 (2–4 s), fading over the last quarter
 
 **Audio conventions:**
 - Sample rate: 44.1 kHz (plucks/swarmandal); 48 kHz (tanpura v2)
