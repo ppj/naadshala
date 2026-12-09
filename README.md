@@ -71,7 +71,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-The swarmandal tuning tests synthesise all 195 notes in memory and check each is within ±2 cents of its just-intonation target. They also check the generated files in `output/swarmandal/` and skip that part for any file not yet generated.
+The swarmandal tuning tests synthesise all 195 notes in memory and check each is within ±2 cents of its just-intonation target. The sustain tests check that each note's decay time (T60) is within ±15% of the target curve and that each file ends cleanly where its note has died away. Both also check the generated files in `output/swarmandal/` and skip that part for any file not yet generated.
 
 ## Audio Configuration
 

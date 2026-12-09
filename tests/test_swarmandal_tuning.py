@@ -11,8 +11,6 @@ from pitch_measure import cents_between, measure_fundamental
 TOLERANCE_CENTS = 2.0
 
 
-
-
 def assert_in_tune(audio, target):
     measured = measure_fundamental(audio, SAMPLE_RATE, expected=target)
     error = cents_between(measured, target)
