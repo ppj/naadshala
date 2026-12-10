@@ -20,7 +20,7 @@ python generate_tanpura_files_v2.py
 # Generate pluck files (180 OGG files → output/plucks/)
 python generate_reference_plucks.py
 
-# Generate swarmandal files (195 OGG files → output/swarmandal/)
+# Generate swarmandal files (555 OGG files → output/swarmandal/)
 python generate_swarmandal_plucks.py
 
 # Tests (pytest is in requirements-dev.txt)
@@ -47,13 +47,14 @@ python -m pytest
    - Mono output, ~1 second per file
 
 3. **generate_swarmandal_plucks.py** - Karplus-Strong algorithm for swarmandal-like plucks
-   - Creates 195 files: 15 Sa frequencies × (12 swars + ati-taar Sa)
+   - Creates 555 files: 15 Sa frequencies × 12 swars × 3 octaves (mandra, madhya, taar) + 15 ati-taar Sa; `swarmandal_notes()` lists them
+   - Every string has its own file at its own pitch, so the apps never pitch-shift one (that changed its sustain and timbre)
    - Brighter (0.95) than guitar plucks
-   - Sustain: decay set per note from a target T60 curve (4 s at the lowest note → 2 s at the highest, a power law); `LOWEST_T60`/`HIGHEST_T60` tune it
+   - Sustain: decay set per note from a target T60 curve (4 s at gs2 Sa, 103.83 Hz → 2 s at the highest note, a power law that continues below for mandra, capped at `MAX_DURATION` = 5 s); `LOWEST_T60`/`HIGHEST_T60` tune it
    - Noise burst has every harmonic at the same level with seeded random phases, so output is reproducible and no note starts with a weak fundamental
    - Exact tuning: whole-number delay + first-order allpass for the fractional sample, solved per note; loop runs as one `scipy.signal.lfilter` call
-   - `tests/test_swarmandal_tuning.py` enforces ±2 cents on all 195 notes, and `tests/test_swarmandal_sustain.py` enforces T60 within ±15% of the curve (both in memory and on generated OGGs)
-   - Mono output; each file is as long as its note's T60 (2–4 s), fading over the last quarter
+   - `tests/test_swarmandal_notes.py` checks the generator makes exactly the expected 555 files; `tests/test_swarmandal_tuning.py` enforces ±2 cents on all 555 notes, and `tests/test_swarmandal_sustain.py` enforces T60 within ±15% of the curve (both in memory and on generated OGGs)
+   - Mono output; each file is as long as its note's T60 (2–5 s), fading over the last quarter
 
 **Audio conventions:**
 - Sample rate: 44.1 kHz (plucks/swarmandal); 48 kHz (tanpura v2)
@@ -63,7 +64,8 @@ python -m pytest
 
 **Filename patterns:**
 - Tanpura: `{sa}_{string1}.ogg` (e.g., `c3_P.ogg`)
-- Plucks/Swarmandal: `{sa}_{swar_number}_{swar}.ogg` (e.g., `c3_1_S.ogg`)
+- Plucks/Swarmandal (madhya): `{sa}_{swar_number}_{swar}.ogg` (e.g., `c3_1_S.ogg`)
+- Swarmandal taar and mandra: `{sa}_taar_{swar_number}_{swar}.ogg`, `{sa}_mandra_{swar_number}_{swar}.ogg` (e.g., `c3_taar_1_S.ogg`, `c3_mandra_1_S.ogg`)
 - Swarmandal ati-taar Sa: `{sa}_S2.ogg` (e.g., `c3_S2.ogg`)
 
 ## Domain Knowledge

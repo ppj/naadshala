@@ -149,43 +149,47 @@ def karplus_strong_pluck(frequency, brightness=BRIGHTNESS):
     return output
 
 
+# Every string gets a file generated at its own pitch, so the apps never
+# pitch-shift one octave's file into another: that gave strings the wrong
+# sustain and timbre. File-name prefix for each octave, and its multiple of
+# madhya; madhya file names have no prefix.
+OCTAVES = [
+    ("mandra_", 0.5),
+    ("", 1.0),
+    ("taar_", 2.0),
+]
+
+
+def swarmandal_notes():
+    """(file stem, frequency in Hz) for every file: each swar in the mandra,
+    madhya and taar octaves for each Sa, plus ati-taar Sa (two octaves above
+    Sa), e.g. c3_mandra_1_S, c3_1_S, c3_taar_1_S and c3_S2."""
+    notes = []
+    for sa_name, sa_freq in SA_FREQUENCIES.items():
+        for prefix, multiple in OCTAVES:
+            for swar_index, (swar_name, swar_ratio) in enumerate(SWARS, start=1):
+                notes.append((f"{sa_name}_{prefix}{swar_index}_{swar_name}", sa_freq * swar_ratio * multiple))
+        notes.append((f"{sa_name}_S2", sa_freq * 4.0))
+    return notes
+
+
 def main():
     """Generate all swarmandal pluck files."""
     output_dir = Path(__file__).parent / "output" / "swarmandal"
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    print(f"Generating swarmandal files in: {output_dir}")
-    print(f"Total files: {len(SA_FREQUENCIES)} Sa x {len(SWARS)} swars + {len(SA_FREQUENCIES)} ati-taar Sa = {len(SA_FREQUENCIES) * len(SWARS) + len(SA_FREQUENCIES)}")
+    notes = swarmandal_notes()
+    print(f"Generating {len(notes)} swarmandal files in: {output_dir}")
+    print(f"({len(SA_FREQUENCIES)} Sa x {len(SWARS)} swars x {len(OCTAVES)} octaves + {len(SA_FREQUENCIES)} ati-taar Sa)")
     print()
 
-    file_count = 0
-    total_files = len(SA_FREQUENCIES) * len(SWARS) + len(SA_FREQUENCIES)
-
-    for sa_name, sa_freq in SA_FREQUENCIES.items():
-        for swar_index, (swar_name, swar_ratio) in enumerate(SWARS, start=1):
-            file_count += 1
-            frequency = sa_freq * swar_ratio
-            filename = f"{sa_name}_{swar_index}_{swar_name}.ogg"
-            filepath = output_dir / filename
-
-            print(f"[{file_count}/{total_files}] {filename} ({frequency:.2f} Hz)")
-
-            audio_data = karplus_strong_pluck(frequency)
-            sf.write(filepath, audio_data, SAMPLE_RATE, format="OGG", subtype="VORBIS")
-
-    # Generate ati-taar Sa (two octaves above)
-    for sa_name, sa_freq in SA_FREQUENCIES.items():
-        file_count += 1
-        frequency = sa_freq * 4.0  # Two octaves up
-        filename = f"{sa_name}_S2.ogg"
-        filepath = output_dir / filename
-
-        print(f"[{file_count}/{total_files}] {filename} ({frequency:.2f} Hz)")
-
+    for file_count, (stem, frequency) in enumerate(notes, start=1):
+        filename = f"{stem}.ogg"
+        print(f"[{file_count}/{len(notes)}] {filename} ({frequency:.2f} Hz)")
         audio_data = karplus_strong_pluck(frequency)
-        sf.write(filepath, audio_data, SAMPLE_RATE, format="OGG", subtype="VORBIS")
+        sf.write(output_dir / filename, audio_data, SAMPLE_RATE, format="OGG", subtype="VORBIS")
 
-    print(f"\nDone! {total_files} files in {output_dir}")
+    print(f"\nDone! {len(notes)} files in {output_dir}")
 
 
 if __name__ == "__main__":
