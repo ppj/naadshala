@@ -32,10 +32,10 @@ Generates guitar-like reference pluck sounds using Karplus-Strong algorithm.
 
 Generates swarmandal-like pluck sounds using Karplus-Strong algorithm.
 
-- **Output:** OGG Vorbis files, 2–4 seconds each (each file ends where its note has died away)
-- **Coverage:** 15 Sa values × 13 swars (12 + ati-taar Sa) = 195 files
+- **Output:** OGG Vorbis files, 2–5 seconds each (each file ends where its note has died away)
+- **Coverage:** 15 Sa values × 12 swars × 3 octaves (mandra, madhya, taar), plus 15 ati-taar Sa = 555 files. Every string has its own file at its own pitch, so the apps never pitch-shift one, which would change its sustain and timbre
 - **Character:** Brighter and longer sustain than reference plucks
-- **Sustain:** each note rings for a set time (to −60 dB): 4 s at the lowest note, falling gently to 2 s at the highest, as shorter strings ring for less time (checked by the tests)
+- **Sustain:** each note rings for a set time (to −60 dB): 4 s at gs2 Sa (103.83 Hz), falling gently to 2 s at the highest note, as shorter strings ring for less time. The curve continues below gs2 Sa for the mandra notes, up to a 5 s cap (checked by the tests)
 - **Tuning:** exact. An allpass filter in the Karplus-Strong loop supplies the fraction of a sample that a whole-number delay can't, so every note is within ±2 cents of its target (checked by the tests)
 
 ## Setup
@@ -71,7 +71,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-The swarmandal tuning tests synthesise all 195 notes in memory and check each is within ±2 cents of its just-intonation target. The sustain tests check that each note's decay time (T60) is within ±15% of the target curve and that each file ends cleanly where its note has died away. Both also check the generated files in `output/swarmandal/` and skip that part for any file not yet generated.
+A note-list test checks that the generator makes exactly the 555 expected files, with the right names and pitches. The swarmandal tuning tests synthesise all 555 notes in memory and check each is within ±2 cents of its just-intonation target. The sustain tests check that each note's decay time (T60) is within ±15% of the target curve and that each file ends cleanly where its note has died away. Both also check the generated files in `output/swarmandal/` and skip that part for any file not yet generated.
 
 ## Audio Configuration
 
