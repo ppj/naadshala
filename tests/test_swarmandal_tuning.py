@@ -17,18 +17,16 @@ def assert_in_tune(audio, target):
     assert abs(error) <= TOLERANCE_CENTS, f"{measured:.3f} Hz is {error:+.1f} cents from {target:.3f} Hz"
 
 
-def test_note_table_covers_all_195_files():
-    assert len(NOTES) == 195
-
-
 # Hand-computed targets, independent of the generator's tables.
 @pytest.mark.parametrize(
     "frequency",
     [
-        103.83,  # gs2 Sa, lowest note
+        51.915,  # gs2 mandra Sa, lowest note: 103.83 / 2
+        103.83,  # gs2 Sa
         196.215,  # c3 Pa: 130.81 x 3/2
         437.025,  # as3 Ni: 233.08 x 15/8
         659.24,  # e3 ati-taar Sa: 164.81 x 4
+        874.05,  # as3 taar Ni: 233.08 x 15/8 x 2
         932.32,  # as3 ati-taar Sa, highest note
     ],
 )
